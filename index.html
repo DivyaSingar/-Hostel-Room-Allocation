@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Hostel Room Allocation</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link rel="stylesheet" href="style.css"></head><body><div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect}=React;
+const api=(url,method='GET',body,token)=>fetch(url,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Error');return d;});
+
+function RoomCard({r,reload}){
+  const [s,setS]=useState('');const [msg,setMsg]=useState('');
+  const full=r.students.length>=r.capacity;
+  const status=r.students.length===0?'Vacant':full?'Full':'Partially Occupied';
+  const allocate=async()=>{try{await api(`/api/rooms/${r._id}/allocate`,'POST',{student:s});setS('');setMsg('');reload();}catch(e){setMsg(e.message)}};
+  return (<div className="card"><b>Room {r.number}</b> ({r.type}) — {r.students.length}/{r.capacity} — <b>{status}</b>
+    <div>Students: {r.students.join(', ')||'-'}</div>
+    {!full&&<div><input placeholder="Student name" value={s} onChange={e=>setS(e.target.value)}/><button onClick={allocate}>Allocate</button></div>}
+    <span className="msg">{msg}</span></div>);
+}
+function App(){
+  const [rooms,setRooms]=useState([]);const [f,setF]=useState({number:'',capacity:'',type:'Non-AC'});const [msg,setMsg]=useState('');
+  const load=()=>api('/api/rooms').then(setRooms);
+  useEffect(()=>{load()},[]);
+  const add=async()=>{try{await api('/api/rooms','POST',{...f,capacity:Number(f.capacity)});setMsg('');setF({number:'',capacity:'',type:'Non-AC'});load();}catch(e){setMsg(e.message)}};
+  const vacant=rooms.filter(r=>r.students.length===0).length;
+  return (<div className="box"><h1>Hostel Room Allocation</h1>
+    <h3>Add Room</h3>
+    <input placeholder="Room no." value={f.number} onChange={e=>setF({...f,number:e.target.value})}/>
+    <input type="number" placeholder="Capacity" value={f.capacity} onChange={e=>setF({...f,capacity:e.target.value})}/>
+    <select value={f.type} onChange={e=>setF({...f,type:e.target.value})}><option>Non-AC</option><option>AC</option></select>
+    <button onClick={add}>Add Room</button><span className="msg"> {msg}</span>
+    <h3>Vacant: {vacant} | Occupied: {rooms.length-vacant}</h3>
+    {rooms.map(r=><RoomCard key={r._id} r={r} reload={load}/>)}
+  </div>);
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script></body></html>
